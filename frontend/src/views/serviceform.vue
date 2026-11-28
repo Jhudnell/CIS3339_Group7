@@ -127,7 +127,7 @@ async function handleSubmitForm() {
             try {
                 const response = await createService(service);
                 toast.success(response)
-                $router.value.push('/findservice')
+                router.push('/findservice')
             } catch (error) {
                 toast.error('Error creating new service:', error)
             }

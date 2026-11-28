@@ -159,7 +159,7 @@ function openEvent(event) {
         if (eventDate.value) {
           try {
             const selectedDate = new Date(eventDate.value);
-            const formattedDate = eventDate.toISOString().substring(0, 10);
+            const formattedDate = selectedDate.toISOString().substring(0, 10);
             const query = {
               searchBy: 'date',
               eventDate: formattedDate
