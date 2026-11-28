@@ -1,3 +1,4 @@
+const { ApiError } = require('../utils/apiErrors');
 // This file contains API endpoints for interacting with "org" collection in MongoDB database
 const express = require('express');
 const router = express.Router();
@@ -12,7 +13,7 @@ router.get('/', (req, res, next) => {
     if (error) {
       return next(error);
     } else if (!data) {
-      res.status(400).send('Organization not found');
+      return next(new ApiError(404, 'Organization not found'));
     } else {
       res.json(data.name);
     }

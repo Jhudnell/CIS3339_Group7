@@ -1,3 +1,4 @@
+const { ApiError } = require('../utils/apiErrors');
 const express = require('express');
 const router = express.Router();
 
@@ -24,7 +25,7 @@ router.get('/id/:id', authMiddleWare, async (req, res, next) => {
     const data = await services.findOne(withOrg({ _id: req.params.id }, req));
 
     if (!data) {
-      return res.status(404).send('Service not found');
+      return next(new ApiError(404, 'Service not found'));
     }
 
     res.json(data);
@@ -54,7 +55,7 @@ router.get('/search', authMiddleWare, async (req, res, next) => {
         break;
 
       default:
-        return res.status(400).send('invalid searchBy');
+        return next(new ApiError(400, 'invalid searchBy'));
     }
 
     const data = await services.find(withOrg(dbQuery, req));
@@ -106,9 +107,7 @@ router.put(
           key === 'constructor' ||
           key === 'prototype'
         ) {
-          return res.status(400).json({
-            message: 'Invalid update field'
-          });
+          return next(new ApiError(400, 'Invalid update field'));
         }
       }
 
@@ -119,7 +118,7 @@ router.put(
       );
 
       if (!data) {
-        return res.status(404).send('Service not found');
+        return next(new ApiError(404, 'Service not found'));
       }
 
       res.status(200).send('Service updated successfully');
@@ -141,7 +140,7 @@ router.delete(
       );
 
       if (!service) {
-        return res.status(404).send('Service not found');
+        return next(new ApiError(404, 'Service not found'));
       }
 
       // Do not delete a service used by events
@@ -150,9 +149,7 @@ router.delete(
       );
 
       if (serviceEvents.length > 0) {
-        return res
-          .status(400)
-          .send('Service can not be deleted since it is being used by events.');
+        return next(new ApiError(400, 'Service can not be deleted since it is being used by events.'));
       }
 
       const deleted = await services.findOneAndDelete(
@@ -160,7 +157,7 @@ router.delete(
       );
 
       if (!deleted) {
-        return res.status(404).send('Service not found');
+        return next(new ApiError(404, 'Service not found'));
       }
 
       res.status(200).send('Service deleted successfully');

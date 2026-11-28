@@ -1,3 +1,4 @@
+const { ApiError } = require('../utils/apiErrors');
 const jwt = require('jsonwebtoken');
 // Verify that the request contains a valid JWT
 function requireAuth(req, res, next) {
@@ -7,26 +8,20 @@ function requireAuth(req, res, next) {
     : null;
 
   if (!token) {
-    return res.status(401).json({
-      message: 'No token, authorization denied'
-    });
+    return next(new ApiError(401, 'No token, authorization denied'));
   }
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
     if (!decoded.orgId || !decoded.role) {
-      return res.status(401).json({
-        message: 'Invalid token'
-      });
+      return next(new ApiError(401, 'Invalid token'));
     }
 
     req.user = decoded;
     next();
   } catch (err) {
-    return res.status(401).json({
-      message: 'Token is not valid'
-    });
+    return next(new ApiError(401, 'Token is not valid'));
   }
 }
 
@@ -34,15 +29,11 @@ function requireAuth(req, res, next) {
 function requireRole(role) {
   return function (req, res, next) {
     if (!req.user) {
-      return res.status(401).json({
-        message: 'Authentication required'
-      });
+      return next(new ApiError(401, 'Authentication required'));
     }
 
     if (req.user.role !== role) {
-      return res.status(403).json({
-        message: 'Access denied'
-      });
+      return next(new ApiError(403, 'Access denied'));
     }
 
     next();

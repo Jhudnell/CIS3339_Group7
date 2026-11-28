@@ -1,3 +1,4 @@
+const { ApiError } = require('../utils/apiErrors');
 const express = require('express');
 const router = express.Router();
 
@@ -24,7 +25,7 @@ router.get('/id/:id', authMiddleWare, async (req, res, next) => {
     const data = await events.findOne(withOrg({ _id: req.params.id }, req));
 
     if (!data) {
-      return res.status(404).send('Event not found');
+      return next(new ApiError(404, 'Event not found'));
     }
 
     res.json(data);
@@ -51,7 +52,7 @@ router.get('/search/', authMiddleWare, async (req, res, next) => {
         break;
 
       default:
-        return res.status(400).send('invalid searchBy');
+        return next(new ApiError(400, 'invalid searchBy'));
     }
 
     const data = await events.find(withOrg(dbQuery, req));
@@ -69,7 +70,7 @@ router.get('/client/:id', authMiddleWare, async (req, res, next) => {
     );
 
     if (!client) {
-      return res.status(404).send('Client not found');
+      return next(new ApiError(404, 'Client not found'));
     }
 
     const data = await events.find(withOrg({ attendees: client._id }, req));
@@ -91,7 +92,7 @@ router.get(
       );
 
       if (!client) {
-        return res.status(404).send('Client not found');
+        return next(new ApiError(404, 'Client not found'));
       }
 
       const data = await events.find(
@@ -111,7 +112,7 @@ router.get('/attendees/:id', authMiddleWare, async (req, res, next) => {
     const event = await events.findOne(withOrg({ _id: req.params.id }, req));
 
     if (!event) {
-      return res.status(404).send('Event not found');
+      return next(new ApiError(404, 'Event not found'));
     }
 
     const data = await clients.find(
@@ -184,9 +185,7 @@ router.put(
           key === 'constructor' ||
           key === 'prototype'
         ) {
-          return res.status(400).json({
-            message: 'Invalid update field'
-          });
+          return next(new ApiError(400, 'Invalid update field'));
         }
       }
 
@@ -197,7 +196,7 @@ router.put(
       );
 
       if (!data) {
-        return res.status(404).send('Event not found');
+        return next(new ApiError(404, 'Event not found'));
       }
 
       res.status(200).send('Event updated successfully');
@@ -219,7 +218,7 @@ router.put(
       );
 
       if (!client) {
-        return res.status(404).send('Client not found');
+        return next(new ApiError(404, 'Client not found'));
       }
 
       const event = await events.findOne(
@@ -227,11 +226,11 @@ router.put(
       );
 
       if (!event) {
-        return res.status(404).send('Event not found');
+        return next(new ApiError(404, 'Event not found'));
       }
 
       if (event.attendees.some((id) => id.equals(client._id))) {
-        return res.status(400).send('Client already added to event');
+        return next(new ApiError(400, 'Client already added to event'));
       }
 
       const updated = await events.findOneAndUpdate(
@@ -247,7 +246,7 @@ router.put(
       );
 
       if (!updated) {
-        return res.status(400).send('Client already added to event');
+        return next(new ApiError(400, 'Client already added to event'));
       }
 
       res.status(200).send('Client added to event');
@@ -269,7 +268,7 @@ router.put(
       );
 
       if (!client) {
-        return res.status(404).send('Client not found');
+        return next(new ApiError(404, 'Client not found'));
       }
 
       const event = await events.findOne(
@@ -277,7 +276,7 @@ router.put(
       );
 
       if (!event) {
-        return res.status(404).send('Event not found');
+        return next(new ApiError(404, 'Event not found'));
       }
 
       await events.findOneAndUpdate(withOrg({ _id: event._id }, req), {
@@ -306,13 +305,11 @@ router.delete(
       const event = await events.findOne(withOrg({ _id: req.params.id }, req));
 
       if (!event) {
-        return res.status(404).send('Event not found');
+        return next(new ApiError(404, 'Event not found'));
       }
 
       if (event.attendees.length > 0) {
-        return res
-          .status(400)
-          .send("Event has attendees and can't be deleted.");
+        return next(new ApiError(400, "Event has attendees and can't be deleted."));
       }
 
       const deleted = await events.findOneAndDelete(
@@ -320,7 +317,7 @@ router.delete(
       );
 
       if (!deleted) {
-        return res.status(409).send('Event could not be deleted');
+        return next(new ApiError(409, 'Event could not be deleted'));
       }
 
       res.status(200).send('Event deleted successfully');

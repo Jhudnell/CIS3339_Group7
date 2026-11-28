@@ -4,6 +4,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const morgan = require('morgan');
+const { ApiError, handleApiError } = require('./utils/apiErrors');
 
 const cors = require('cors');
 // allow using a .env file
@@ -56,16 +57,9 @@ app.use('/org', require('./routes/org'));
 app.use('/services', require('./routes/services'));
 app.use('/users', require('./routes/users'));
 
+app.use((req, res, next) => next(new ApiError(404, 'Route not found')));
+app.use(handleApiError);
+
 app.listen(PORT, () => {
   console.log(`Server listening on port ${PORT}`);
-});
-
-// error handler
-app.use(function (err, req, res, next) {
-  // logs error and error code to console
-  console.error(err.message, req);
-  if (!err.statusCode) {
-    err.statusCode = 500;
-  }
-  res.status(err.statusCode).send(err.message);
 });
