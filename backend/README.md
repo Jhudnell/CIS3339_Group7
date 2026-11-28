@@ -9,37 +9,31 @@ Install all dependencies.
     npm install
 
 ### Before startup
-You need to setup a MongoDB database (can be local or remote).
+The committed grading configuration uses MongoDB on `127.0.0.1:27017` and the
+`cis3339_group7` database. Install and start MongoDB Community Server on the
+grader's computer. The initializer creates the database and collections on first use.
 
-Make sure you have a collection named 'org' in your database that contains at least one organization with the orgid listed in your environment variable (see below).
+From the backend directory, initialize the database and start the API:
 
-An example document inside the org collection in the DB could look like:
-```
-{
-    "_id" : ObjectId("64e0380b3cc28d087655693b"),
-    "name" : "Community Center"
-}
-```
+    npm run db:init
+    npm start
 
-The database also needs to contain users with hashed passwords and their role. We provide a sample script to create hashed passwords. Please read more about hased password with bcrypt https://heynode.com/blog/2020-04/salt-and-hash-passwords-bcrypt/. There should be at least one user with the viewer role and one with the editor role.
+In a second terminal, open the frontend directory and run:
 
-An example document inside the 'users' collection in the DB could look like:
-```
-{
-    "_id" : ObjectId("64e03e5e3cc28d0886756963"),
-    "username" : "marry",
-    "role" : "editor",
-    "password" : "$2b$10$Vt4jS2ORVImiuyhvAbS1DO8tnEUB0buUUadpFVoho6TfJXzKbRi8a",
-    "org" : ObjectId("64e0380b3cc28d087655693b")
-}
-```
+    npm install
+    npm run dev
 
-Setup a .env file with the following variables: MONGO_URL, PORT, ORG_ID and JWT_SECRET
+Open `http://localhost:5173/login`. The frontend uses the API at
+`http://localhost:3000`. In Windows PowerShell, use `npm.cmd` if script execution
+policy blocks `npm`.
 
-    MONGO_URL= that is the Mongo URL connection string
-    PORT= e.g.3000
-    ORG_ID = that is the orgid
-    JWT_SECRET=this can be a randomly generated string. It is used to verify JWT tokens
+This creates a community center, two clients, two services and two events. One event
+starts with a registered client. Sign in as `admin/admin` for editor access or
+`user/user` for viewer access. The account-only command is `npm run seed:users`.
+
+Repeat runs preserve existing sample records, including edits and registration
+changes. Missing sample records are recreated. The two demo accounts are restored
+to their required passwords and roles if needed.
 
 ### Compiles and hot-reloads for development
 

@@ -1,3 +1,4 @@
+const { ApiError } = require('../utils/apiErrors');
 // This file stores all the API endpoints for making calls to the "clients" collection in the MongoDB database
 
 // Import functionalities
@@ -27,7 +28,7 @@ router.get('/id/:id', authMiddleWare, async (req, res, next) => {
     );
 
     if (!data) {
-      return res.status(404).json({ message: 'Client not found' });
+      return next(new ApiError(404, 'Client not found'));
     }
 
     res.json(data);
@@ -39,48 +40,49 @@ router.get('/id/:id', authMiddleWare, async (req, res, next) => {
 // API endpoint to GET entries based on search query
 // Ex: '...?firstName=Bob&lastName=&searchBy=name'
 router.get('/search', authMiddleWare, async (req, res, next) => {
-  let queryArray = [];
-  let regexOptions = 'i';
-
-  switch (req.query.searchBy) {
-    case 'name':
-      if (req.query.firstName) {
-        const firstNameRegex = new RegExp(
-          `.*${req.query.firstName}.*`,
-          regexOptions
-        );
-        queryArray.push({ firstName: { $regex: firstNameRegex } });
-      }
-      if (req.query.lastName) {
-        const lastNameRegex = new RegExp(
-          `.*${req.query.lastName}.*`,
-          regexOptions
-        );
-        queryArray.push({ lastName: { $regex: lastNameRegex } });
-      }
-      break;
-    case 'number':
-      if (req.query.phoneNumber) {
-        const phoneNumberRegex = new RegExp(
-          `.*${req.query.phoneNumber}.*`,
-          regexOptions
-        );
-        queryArray.push({
-          'phoneNumber.primary': { $regex: phoneNumberRegex }
-        });
-      }
-      break;
-    default:
-      return res.status(400).send('invalid searchBy');
-  }
-
   try {
+    let queryArray = [];
+    let regexOptions = 'i';
+
+    switch (req.query.searchBy) {
+      case 'name':
+        if (req.query.firstName) {
+          const firstNameRegex = new RegExp(
+            `.*${req.query.firstName}.*`,
+            regexOptions
+          );
+          queryArray.push({ firstName: { $regex: firstNameRegex } });
+        }
+        if (req.query.lastName) {
+          const lastNameRegex = new RegExp(
+            `.*${req.query.lastName}.*`,
+            regexOptions
+          );
+          queryArray.push({ lastName: { $regex: lastNameRegex } });
+        }
+        break;
+      case 'number':
+        if (req.query.phoneNumber) {
+          const phoneNumberRegex = new RegExp(
+            `.*${req.query.phoneNumber}.*`,
+            regexOptions
+          );
+          queryArray.push({
+            'phoneNumber.primary': { $regex: phoneNumberRegex }
+          });
+        }
+        break;
+      default:
+        return next(new ApiError(400, 'invalid searchBy'));
+    }
+
     const searchFilter = queryArray.length > 0 ? { $and: queryArray } : {};
 
     const data = await clients.find(withOrg(searchFilter, req, 'orgs'));
 
     res.json(data);
   } catch (error) {
+    if (error instanceof SyntaxError) return next(new ApiError(400, 'Invalid search pattern'));
     next(error);
   }
 });
@@ -127,9 +129,7 @@ router.put(
           key === 'constructor' ||
           key === 'prototype'
         ) {
-          return res.status(400).json({
-            message: 'Invalid update field'
-          });
+          return next(new ApiError(400, 'Invalid update field'));
         }
       }
 
@@ -140,7 +140,7 @@ router.put(
       );
 
       if (!data) {
-        return res.status(404).json({ message: 'Client not found' });
+        return next(new ApiError(404, 'Client not found'));
       }
 
       res.status(200).send('Client updated successfully');
@@ -162,7 +162,7 @@ router.delete(
       );
 
       if (!client) {
-        return res.status(404).json({ message: 'Client not found' });
+        return next(new ApiError(404, 'Client not found'));
       }
 
       const registeredEvents = await events.find(
@@ -170,9 +170,7 @@ router.delete(
       );
 
       if (registeredEvents.length > 0) {
-        return res
-          .status(406)
-          .send("Client is signed up for events and can't be deleted.");
+        return next(new ApiError(406, "Client is signed up for events and can't be deleted."));
       }
 
       const deletedClient = await clients.findOneAndDelete(
@@ -180,7 +178,7 @@ router.delete(
       );
 
       if (!deletedClient) {
-        return res.status(404).json({ message: 'Client not found' });
+        return next(new ApiError(404, 'Client not found'));
       }
 
       res.status(200).send('Client deleted successfully');

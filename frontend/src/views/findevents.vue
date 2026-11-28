@@ -59,7 +59,15 @@
         <h3 class="italic">Click table row to view event details</h3>
       </div>
       <div class="flex flex-col col-span-2">
-         <DataTable :columns="columns" :rows="events" @row-click="openEvent" />
+        <div v-if="isLoading" class="text-center py-8 font-semibold text-gray-600">Loading...</div>
+        <div v-else-if="requestError" class="text-center py-8">
+          <p class="font-semibold text-red-700">{{ requestError }}</p>
+          <button class="mt-3 bg-red-700 text-white rounded px-4 py-2" @click="loadData">
+            Retry
+          </button>
+        </div>
+        <div v-else-if="events.length === 0" class="text-center py-8 text-gray-600">No results</div>
+        <DataTable v-else :columns="columns" :rows="events" @row-click="openEvent" />
       </div>
     </div>
   </main>
@@ -68,11 +76,12 @@
 
 <!--Options API to Composition API using script -->
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { getEvents, searchEvents } from '../api/api'
 import { useToast } from 'vue-toastification'
 import DataTable from '../components/DataTable.vue'
+import { useApi } from '../composables/useApi'
 
 
 // Formats an ISO date (e.g. "2026-03-15T00:00:00.000Z") as MM/DD/YYYY
@@ -95,11 +104,18 @@ const router = useRouter()
 // each data() becomes ref
 
 //variable to hold all events for the organization
-const events = ref(null)
+const events = ref([])
 // Parameters for search to occur
 const searchBy = ref(null)
 const name = ref(null)
 const eventDate = ref(null)
+
+// F2: useApi provides shared loading/error handling for list and search requests
+const { loading: eventLoading, error: eventError, execute: loadEvents } = useApi(getEvents)
+const { loading: searchLoading, error: searchError, execute: runEventSearch } = useApi(searchEvents)
+
+const isLoading = computed(() => eventLoading.value || searchLoading.value)
+const requestError = computed(() => eventError.value || searchError.value)
 
 // Deletion of hoverId, will be used in DataTable.vue
 
@@ -129,10 +145,10 @@ function openEvent(event) {
 
       // get list of events
       try {
-        const response = await getEvents(); 
+        const response = await loadEvents(); 
         events.value = response;
       } catch (error) {
-        toast.error('loadData error', error)
+        toast.error(error.message)
       }
     }
 
@@ -148,10 +164,10 @@ function openEvent(event) {
               searchBy: 'name',
               name: name.value
             };
-            const response = await searchEvents(query);
+            const response = await runEventSearch(query);
             events.value = response;
           } catch (error) {
-            toast.error('Error searching events', error)
+            toast.error(error.message)
           }
         }
         // if user searches by event date
@@ -159,15 +175,15 @@ function openEvent(event) {
         if (eventDate.value) {
           try {
             const selectedDate = new Date(eventDate.value);
-            const formattedDate = eventDate.toISOString().substring(0, 10);
+            const formattedDate = selectedDate.toISOString().substring(0, 10);
             const query = {
               searchBy: 'date',
               eventDate: formattedDate
             };
-            const response = await searchEvents(query);
+            const response = await runEventSearch(query);
             events.value = response;
           } catch (error) {
-            toast.error('Error searching events:', error)
+            toast.error(error.message)
           }
         }
       }

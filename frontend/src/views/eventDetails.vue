@@ -149,7 +149,7 @@
           <!--Go back button-->
         </div>
         <div class="flex justify-between mt-10 mr-20">
-          <button type="reset" class="border border-red-700 bg-white text-red-700 rounded" @click="router.back()"">
+          <button type="reset" class="border border-red-700 bg-white text-red-700 rounded" @click="router.back()">
             Go back
           </button>
         </div>
@@ -174,7 +174,7 @@
               </tr>
             </thead>
             <tbody class="divide-y divide-gray-300">
-              <tr @click="$router.push({name: 'clientdetails', params: { id: client._id } })" 
+              <tr @click="router.push({name: 'clientdetails', params: { id: client._id } })" 
               v-for="client in clients" :key="client._id" class="cursor-pointer"
                 :class="{ 'hoverRow': hoverId === client._id }" @mouseenter="hoverId = client._id"
                 @mouseleave="hoverId = null">
@@ -196,7 +196,7 @@
 
 // converted a mix setup to composition api using script setup
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 //import vuelidate functionalities
 import useVuelidate from '@vuelidate/core'
@@ -223,7 +223,7 @@ const clients = ref([])
 //variable to hold services for selected event
 const services = ref([])
 //variable to hold event information
-const event = ({
+const event = reactive({
         name: null,
         description: null,
         date: null,
@@ -277,7 +277,7 @@ const v$ = useVuelidate(rules, {event} )
 
       eventResponse.date = new Date(eventResponse.date).toISOString().substring(0, 10);
 
-      event.value = eventResponse;
+      Object.assign(event, eventResponse);
       clients.value = clientsResponse;
       services.value = servicesResponse;
      // this.inactiveServices = servicesResponse.filter(item => item.status === "Inactive")
@@ -293,13 +293,13 @@ const v$ = useVuelidate(rules, {event} )
       // Trigger validation
       await v$.value.$validate();
 
-      if (v$.value.$invalid$error) {
+      if (v$.value.$error) {
         // Form is invalid, do not proceed
         return;
       }
 
       try {
-        const response = await updateEvent(route.params.id, event.value);
+        const response = await updateEvent(route.params.id, event);
         toast.success(response)
         router.push('/findevents')
       } catch (error) {
@@ -310,7 +310,7 @@ const v$ = useVuelidate(rules, {event} )
   // method to make the API call to delete the event - can only be deleted if no attendees are in event
     async function submitDeleteEvent() {
       try {
-        if (event.value.attendees != 0)
+        if (event.attendees.length !== 0)
         {
           toast.info('Event can not be deleted since it has attendees.')
           return
