@@ -9,11 +9,23 @@ Install all dependencies.
     npm install
 
 ### Before startup
-Start MongoDB. In the backend directory, create `.env` from `.env.example` if needed.
-Set `MONGO_URL`, a 24-character hexadecimal `ORG_ID`, and `JWT_SECRET` for your course database.
-Run the initializer before starting the API.
+The committed grading configuration uses MongoDB on `127.0.0.1:27017` and the
+`cis3339_group7` database. Install and start MongoDB Community Server on the
+grader's computer. The initializer creates the database and collections on first use.
+
+From the backend directory, initialize the database and start the API:
 
     npm run db:init
+    npm start
+
+In a second terminal, open the frontend directory and run:
+
+    npm install
+    npm run dev
+
+Open `http://localhost:5173/login`. The frontend uses the API at
+`http://localhost:3000`. In Windows PowerShell, use `npm.cmd` if script execution
+policy blocks `npm`.
 
 This creates a community center, two clients, two services and two events. One event
 starts with a registered client. Sign in as `admin/admin` for editor access or
