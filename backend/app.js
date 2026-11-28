@@ -40,6 +40,15 @@ const PORT = process.env.PORT || 3000;
 app.use(express.json());
 app.use(morgan('dev'));
 
+// Public status endpoint for the Sprint 3 deployment check.
+app.get('/health', (req, res) => {
+  const connected = mongoose.connection.readyState === 1;
+  res.set('Cache-Control', 'no-store').status(connected ? 200 : 503).json({
+    status: connected ? 'ok' : 'unavailable',
+    db: connected ? 'connected' : 'disconnected'
+  });
+});
+
 // setup middle ware for routes
 app.use('/clients', require('./routes/clients'));
 app.use('/events', require('./routes/events'));
