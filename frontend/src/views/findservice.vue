@@ -61,7 +61,15 @@
         <h3 class="italic">Click table row to view service details</h3>
       </div>
       <div class="flex flex-col col-span-2">
-          <DataTable :columns="columns" :rows="services" @row-click="openService" />
+        <div v-if="isLoading" class="text-center py-8 font-semibold text-gray-600">Loading...</div>
+        <div v-else-if="requestError" class="text-center py-8">
+          <p class="font-semibold text-red-700">{{ requestError }}</p>
+          <button class="mt-3 bg-red-700 text-white rounded px-4 py-2" @click="loadData">
+            Retry
+          </button>
+        </div>
+        <div v-else-if="services.length === 0" class="text-center py-8 text-gray-600">No results</div>
+        <DataTable v-else :columns="columns" :rows="services" @row-click="openService" />
       </div>
     </div>
   </main>
@@ -69,11 +77,12 @@
 
 // Options to Composition API using script setup
 <script setup>
-import { ref, onMounted} from 'vue'
+import { ref, computed, onMounted} from 'vue'
 import { useRouter } from 'vue-router'
 import { getServices, searchServices } from '../api/api'
 import { useToast } from 'vue-toastification'
 import DataTable from '../components/DataTable.vue'
+import { useApi } from '../composables/useApi'
 
 //Notifications
 const toast = useToast()
@@ -83,11 +92,18 @@ const router = useRouter()
 
 //each data() becomes ref
 //variable to hold the services for the organization
-const services = ref(null)
+const services = ref([])
 // Parameters for search to occur
 const searchBy = ref(null)
 const name =  ref(null)
 const description = ref(null)
+
+// F2: useApi provides shared loading/error handling for list and search requests
+const { loading: serviceLoading, error: serviceError, execute: loadServices } = useApi(getServices)
+const { loading: searchLoading, error: searchError, execute: runServiceSearch } = useApi(searchServices)
+
+const isLoading = computed(() => serviceLoading.value || searchLoading.value)
+const requestError = computed(() => serviceError.value || searchError.value)
 
 // Defining service columns for the DataTable
 const columns = [
@@ -111,10 +127,10 @@ function openService(service) {
 
       // get list of services
       try {
-        const response = await getServices();
+        const response = await loadServices();
         services.value = response;
       } catch (error) {
-        toast.error(error)
+        toast.error(error.message)
       }
     }
 
@@ -129,10 +145,10 @@ function openService(service) {
               searchBy: 'name',
               name: name.value
             }
-            const response = await searchServices(query)
+            const response = await runServiceSearch(query)
             services.value = response;
           } catch (error) {
-            toast.error(error)
+            toast.error(error.message)
           }
         }
         // if user searches by service description
@@ -143,10 +159,10 @@ function openService(service) {
               searchBy: 'description',
               description: description.value
             }
-            const response = await searchServices(query)
+            const response = await runServiceSearch(query)
             services.value = response;
           } catch (error) {
-            toast.error('Error searching services:', error)
+            toast.error(error.message)
           }
         }
       }

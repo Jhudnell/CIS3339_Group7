@@ -68,7 +68,15 @@
       </div>
       <!--Table showing list of Clients-->
       <div class="flex flex-col col-span-2">
-        <DataTable :columns="columns" :rows="clients" @row-click="openClient"/>
+        <div v-if="isLoading" class="text-center py-8 font-semibold text-gray-600">Loading...</div>
+        <div v-else-if="requestError" class="text-center py-8">
+          <p class="font-semibold text-red-700">{{ requestError }}</p>
+          <button class="mt-3 bg-red-700 text-white rounded px-4 py-2" @click="loadData">
+            Retry
+          </button>
+        </div>
+        <div v-else-if="clients.length === 0" class="text-center py-8 text-gray-600">No results</div>
+        <DataTable v-else :columns="columns" :rows="clients" @row-click="openClient"/>
       </div>
     </div>
   </main>
@@ -78,11 +86,12 @@
 <script setup>
 // Options API to Composition using script setup
 // Import DataTable that is going to be created 
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { getClients, searchClients } from '../api/api'
 import { useToast } from 'vue-toastification'
 import DataTable from '../components/DataTable.vue'
+import { useApi } from '../composables/useApi'
 
 //Notifications
 const toast = useToast()
@@ -93,12 +102,19 @@ const router = useRouter()
 
 // each data() becomes ref
 //variable to store all clients and their information for the organization
-const clients = ref(null)
+const clients = ref([])
 // Parameters for search to occur
 const searchBy = ref('')
 const firstName = ref('')
 const lastName = ref('')
 const phoneNumber =  ref('')
+
+// F2: useApi provides shared loading/error handling for list and search requests
+const { loading: clientLoading, error: clientError, execute: loadClients } = useApi(getClients)
+const { loading: searchLoading, error: searchError, execute: runClientSearch } = useApi(searchClients)
+
+const isLoading = computed(() => clientLoading.value || searchLoading.value)
+const requestError = computed(() => clientError.value || searchError.value)
 
 // F3 task: Defining columns for the DataTable.
 const columns = [
@@ -121,10 +137,10 @@ function openClient(client) {
 
       // get list of clients
       try {
-        const response = await getClients();
+        const response = await loadClients();
         clients.value = response;
       } catch (error) {
-        toast.error(error)
+        toast.error(error.message)
       }
     }
 
@@ -141,10 +157,10 @@ function openClient(client) {
               firstName: firstName.value,
               lastName: lastName.value,
             }
-            const response = await searchClients(query)
+            const response = await runClientSearch(query)
             clients.value = response;
           } catch (error) {
-            toast.error(error)
+            toast.error(error.message)
           }
         }
         // if user searches by client phone number
@@ -155,10 +171,10 @@ function openClient(client) {
               searchBy: 'number',
               phoneNumber: phoneNumber.value
             }
-            const response = await searchClients(query)
+            const response = await runClientSearch(query)
             clients.value = response;
           } catch (error) {
-            toast.error(error)
+            toast.error(error.message)
           }
         }
       }
