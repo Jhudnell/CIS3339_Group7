@@ -6,6 +6,7 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "nodemon app.js",
+    "db:init": "node seed-sprint3-users.js --with-samples",
     "seed:users": "node seed-sprint3-users.js"
   },
   "dependencies": {
