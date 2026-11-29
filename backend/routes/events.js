@@ -5,8 +5,10 @@ const router = express.Router();
 const authMiddleWare = require('../auth/authMiddleWare');
 const { requireRole } = require('../auth/authMiddleWare');
 const withOrg = require('../utils/withOrg');
+const mongoose = require('mongoose');
 
 const { events, clients } = require('../models/models');
+
 
 // GET all events for the authenticated organization
 router.get('/', authMiddleWare, async (req, res, next) => {
@@ -213,85 +215,73 @@ router.put(
   requireRole('editor'),
   async (req, res, next) => {
     try {
+      if (!mongoose.isValidObjectId(req.query.client) ||
+          !mongoose.isValidObjectId(req.query.client)) {
+            return next(new ApiError (404, 'Client or event not found'));
+      }
       const client = await clients.findOne(
-        withOrg({ _id: req.query.client }, req, 'orgs')
+        withOrg({ _id: req.query.client}, req, 'orgs')
       );
-
       if (!client) {
         return next(new ApiError(404, 'Client not found'));
       }
 
-      const event = await events.findOne(
-        withOrg({ _id: req.query.event }, req)
-      );
-
-      if (!event) {
+      const event = await events.findOne(withOrg({ _id: req.query.event }, req));
+      if (!event){
         return next(new ApiError(404, 'Event not found'));
       }
 
-      if (event.attendees.some((id) => id.equals(client._id))) {
-        return next(new ApiError(400, 'Client already added to event'));
-      }
-
-      const updated = await events.findOneAndUpdate(
-        withOrg(
-          {
-            _id: event._id,
-            attendees: { $ne: client._id }
-          },
-          req
-        ),
-        { $addToSet: { attendees: client._id } },
-        { new: true }
+      // $addToSet never adds a duplicate even if two more quests arrive at once
+      const result = await events.updateOne(
+        withOrg({ _id: event._id }, req),
+        { $addToSet: { attendees: client._id } }
       );
 
-      if (!updated) {
-        return next(new ApiError(400, 'Client already added to event'));
+      if (result.modifiedCount === 0) {
+        return res.status(200).json({ message: 'Already registered'});
       }
-
-      res.status(200).send('Client added to event');
+      res.status(200).json({ message: 'Client registered', eventId: event._id, clientId: client._id});
     } catch (error) {
       next(error);
     }
   }
 );
 
-// PUT deregister a client from an event - editor only
+// Put deregister a client from an event - editor only
 router.put(
   '/deregister',
   authMiddleWare,
   requireRole('editor'),
   async (req, res, next) => {
     try {
-      const client = await clients.findOne(
-        withOrg({ _id: req.query.client }, req, 'orgs')
-      );
-
-      if (!client) {
-        return next(new ApiError(404, 'Client not found'));
-      }
-
-      const event = await events.findOne(
-        withOrg({ _id: req.query.event }, req)
-      );
-
-      if (!event) {
-        return next(new ApiError(404, 'Event not found'));
-      }
-
-      await events.findOneAndUpdate(withOrg({ _id: event._id }, req), {
-        $pull: { attendees: client._id }
-      });
-
-      await clients.findOneAndUpdate(
-        withOrg({ _id: client._id }, req, 'orgs'),
-        { $pull: { events: event._id } }
-      );
-
-      res.status(200).send('Client deregistered with event');
-    } catch (error) {
-      next(error);
+      if (!mongoose.isValidObjectId(req.query.client) ||
+          !mongoose.isValidObjectId(req.query.event)) {
+        return next(new ApiError(404, 'Client or event not found'));
     }
+    const client = await clients.findOne (
+      withOrg({ _id: req.query.client }, req, 'orgs')
+    );
+    if (!client) {
+      return next(new ApiError(404, 'Client not found'));
+    }
+
+    const event = await events.findOne(withOrg({ _id: req.query.event }, req));
+    if (!event) {
+      return next(new ApiError(404, 'Event not found'));
+    }
+    const result = await events.updateOne(
+      withOrg({ _id: event._id, }, req),
+      { $pull: {attendees: client._id } }
+    );
+
+    if (result.modifiedCount === 0) {
+      return res.status(200).json({ message: 'Not registered' });
+    }
+    res.status(200).json({message: 'Client deregistered', eventId: event._id, clientId: client._id });
+  } catch (error) {
+    next(error);
+  }
+
   }
 );
 

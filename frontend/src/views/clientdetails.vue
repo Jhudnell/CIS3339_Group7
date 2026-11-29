@@ -356,7 +356,7 @@ function nameWithDate({ name, date }) {
       // remove client ID from the "attendees" array for that event
       try {
         const response = await deregisterAttendee(eventId, clientId);
-        toast.success(response)
+        toast.success(response.message)
       } catch (error) {
         toast.error(error)
       }
